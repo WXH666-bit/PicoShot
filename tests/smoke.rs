@@ -198,10 +198,12 @@ fn tray_capture_and_idle() {
             send(WM_LBUTTONDOWN, s(100), s(120));
             send(WM_MOUSEMOVE, x, y);
             send(WM_LBUTTONUP, x, y);
-            let bar_left = x - s(44) * 12 - s(6) * 2 - s(10) * 3;
+            let step = s(36);
+            let pad = s(10) / 2;
+            let bar_left = x - step * 12 - s(10) - s(8) * 3;
             let tap = |i: i32| {
-                let px = bar_left + s(6) + s(44) * i + s(44) / 2 + if i >= 6 { s(10) } else { 0 };
-                let py = y + s(10) + s(6) + s(44) / 2;
+                let px = bar_left + pad + step * i + step / 2 + if i >= 6 { s(8) } else { 0 };
+                let py = y + s(10) + pad + step / 2;
                 send(WM_LBUTTONDOWN, px, py);
                 send(WM_LBUTTONUP, px, py);
             };

@@ -42,7 +42,7 @@ impl Chrome {
                 DWRITE_FONT_WEIGHT_NORMAL,
                 DWRITE_FONT_STYLE_NORMAL,
                 DWRITE_FONT_STRETCH_NORMAL,
-                13.5 * dpi as f32 / 96.,
+                13. * dpi as f32 / 96.,
                 windows::core::w!("zh-CN"),
             )?;
             format.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
@@ -87,39 +87,29 @@ pub struct State<'a> {
 }
 impl Toolbar {
     pub fn new(a: Area, screen: Area, dpi: u32, mode: Mode) -> Self {
-        let rows = if screen.w() >= scale(576, dpi) {
-            1
-        } else if screen.w() >= scale(288, dpi) {
-            2
-        } else {
-            3
-        };
+        // Use the same rounded pixel sizes for measuring and positioning.
+        let full_width = |dpi| scale(36, dpi) * 12 + scale(10, dpi) + scale(8, dpi) * 3;
+        let rows = if screen.w() >= full_width(dpi) { 1 } else { 2 };
         let dpi = dpi
-            .min((screen.w() * 96 / 288).max(48) as u32)
-            .min((screen.h() * 96 / (44 * rows + 70)).max(48) as u32);
+            .min((screen.w() * 96 / 280).max(48) as u32)
+            .min((screen.h() * 96 / (36 * rows + 60)).max(48) as u32);
         let s = |v| scale(v, dpi);
-        let cols = if screen.w() >= s(576) {
-            12
-        } else if screen.w() >= s(288) {
-            6
-        } else {
-            4
-        };
-        let step = s(44);
-        let pad = s(6);
+        let cols = if screen.w() >= full_width(dpi) { 12 } else { 6 };
+        let step = s(36);
+        let pad = s(10) / 2;
         let sep = |i| {
             if cols == 12 {
-                s(10) * (i / 6 + (i >= 8) as i32 + (i >= 10) as i32)
+                s(8) * (i / 6 + (i >= 8) as i32 + (i >= 10) as i32)
             } else {
                 0
             }
         };
-        let width = step * cols + pad * 2 + sep(11);
-        let height = step * (12 / cols) + pad * 2;
+        let width = step * cols + s(10) + sep(11);
+        let height = step * (12 / cols) + s(10);
         let more = if mode == Mode::Normal {
             0
         } else {
-            s(if mode == Mode::Brush { 54 } else { 42 })
+            s(if mode == Mode::Brush { 46 } else { 36 })
         };
         let block = a.toolbar(screen, width, height + more, s(10));
         let above = block.3 <= a.1;
@@ -131,17 +121,17 @@ impl Toolbar {
             let y = main.1 + pad + i / cols * step;
             Area(x, y, x + step, y + step)
         });
-        let width = s(if mode == Mode::Brush { 394 } else { 250 }).min(screen.w());
+        let width = s(if mode == Mode::Brush { 338 } else { 250 }).min(screen.w());
         let anchor = buttons[if mode == Mode::Brush { 5 } else { 6 }];
         let left = ((anchor.0 + anchor.2 - width) / 2).clamp(screen.0, screen.2 - width);
         let y = if above { block.1 } else { main.3 + s(6) };
         let e = Area(left, y, left + width, y + more - s(6));
         let extra = (more > 0).then_some(e);
         let grains = std::array::from_fn(|i| {
-            let x = e.2 - s(8 + (3 - i as i32) * 32);
-            Area(x, y + s(7), x + s(32), e.3 - s(7))
+            let x = e.2 - s(7 + (3 - i as i32) * 28);
+            Area(x, y + s(6), x + s(28), e.3 - s(6))
         });
-        let slider = Area(left + s(50), y + s(4), e.2 - s(221), e.3 - s(4));
+        let slider = Area(left + s(46), y + s(4), e.2 - s(201), e.3 - s(4));
         Self {
             main,
             buttons,
@@ -231,21 +221,21 @@ impl Toolbar {
                 color(border, 1.);
                 t.DrawRoundedRectangle(&shape, b, 1., None);
             };
-            rounded(self.main, 12., WHITE, 0xdacbbc);
+            rounded(self.main, 8., WHITE, 0xdacbbc);
             for (i, r) in self.buttons.iter().enumerate() {
                 let active = i == state.active;
                 let hot = hover == Some(i);
                 if i > 0 && r.0 - self.buttons[i - 1].2 > s(4) {
-                    let x = (r.0 - origin.0 - s(5)) as f32;
+                    let x = (r.0 - origin.0 - s(4)) as f32;
                     color(0xe4dcd4, 1.);
                     t.DrawLine(
                         Vector2 {
                             X: x,
-                            Y: (self.main.1 - origin.1) as f32 + 16. * px,
+                            Y: (self.main.1 - origin.1) as f32 + 13. * px,
                         },
                         Vector2 {
                             X: x,
-                            Y: (self.main.1 - origin.1) as f32 + 40. * px,
+                            Y: (self.main.1 - origin.1) as f32 + 33. * px,
                         },
                         b,
                         px,
@@ -262,7 +252,7 @@ impl Toolbar {
                         (0xf8f2ee, 0xf8f2ee)
                     };
                     let d = s(2);
-                    rounded(Area(r.0 + d, r.1 + d, r.2 - d, r.3 - d), 9., bg, edge)
+                    rounded(Area(r.0 + d, r.1 + d, r.2 - d, r.3 - d), 6., bg, edge)
                 }
                 let fg = match i {
                     11 => WHITE,
@@ -273,6 +263,8 @@ impl Toolbar {
                 color(fg, 1.);
                 let cx = ((r.0 + r.2) / 2 - origin.0) as f32;
                 let cy = ((r.1 + r.3) / 2 - origin.1) as f32;
+                // The glyph paths use a 24-unit grid inside a 20-DIP icon.
+                let px = px * 20. / 24.;
                 let p = |x: i32, y: i32| Vector2 {
                     X: cx + x as f32 * px,
                     Y: cy + y as f32 * px,
@@ -399,7 +391,7 @@ impl Toolbar {
                 );
             };
             if let Some(e) = self.extra {
-                rounded(e, 10., WHITE, 0xdacbbc);
+                rounded(e, 8., WHITE, 0xdacbbc);
                 if let Some(v) = state.status {
                     text(e, v, BLUE)
                 } else {
@@ -407,11 +399,11 @@ impl Toolbar {
                     let y = (e.1 + e.3) / 2;
                     text(Area(e.0, e.1, l.0, e.3), "笔刷", INK);
                     text(
-                        Area(l.2 + s(4), e.1, l.2 + s(66), e.3),
+                        Area(l.2 + s(4), e.1, l.2 + s(61), e.3),
                         &format!("{} px", state.diameter),
                         INK,
                     );
-                    let separator = (l.2 + s(68) - origin.0) as f32;
+                    let separator = (l.2 + s(63) - origin.0) as f32;
                     let row = (y - origin.1) as f32;
                     color(0xe4dcd4, 1.);
                     t.DrawLine(
@@ -427,7 +419,7 @@ impl Toolbar {
                         px,
                         None,
                     );
-                    text(Area(l.2 + s(70), e.1, self.grains[0].0, e.3), "颗粒", INK);
+                    text(Area(l.2 + s(65), e.1, self.grains[0].0, e.3), "颗粒", INK);
                     let x = l.0 + (state.diameter - 12) * l.w() / 72;
                     color(0xebe1da, 1.);
                     let start = Vector2 {
@@ -450,7 +442,7 @@ impl Toolbar {
                     );
                     color(BLUE, 1.);
                     t.DrawLine(start, thumb, b, 4. * px, None);
-                    for (r, c) in [(8., BLUE), (5., WHITE)] {
+                    for (r, c) in [(7., BLUE), (4.5, WHITE)] {
                         color(c, 1.);
                         t.FillEllipse(
                             &D2D1_ELLIPSE {

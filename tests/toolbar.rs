@@ -8,6 +8,9 @@ fn all_controls_inside_and_clickable() {
         (3840, 2160, 192),
         (3840, 2160, 288),
         (1080, 1920, 192),
+        (699, 960, 144),
+        (698, 960, 144),
+        (875, 1000, 168),
         (800, 600, 240),
         (640, 480, 240),
     ] {
@@ -45,12 +48,31 @@ fn all_controls_inside_and_clickable() {
 }
 
 #[test]
+fn compact_toolbar_dimensions() {
+    for (dpi, width, height, panel_width, panel_height) in [
+        (96, 466, 46, 338, 40),
+        (144, 699, 69, 507, 60),
+        (192, 932, 92, 676, 80),
+    ] {
+        let screen = Area(0, 0, width, 1080);
+        let a = Area(0, 0, width, 100);
+        let bar = Toolbar::new(a, screen, dpi, Mode::Brush);
+        assert_eq!((bar.main.w(), bar.main.h()), (width, height));
+        let panel = bar.extra.unwrap();
+        assert_eq!((panel.w(), panel.h()), (panel_width, panel_height));
+        assert_eq!(bar.buttons[0].1, bar.buttons[11].1);
+        let narrow = Toolbar::new(a, Area(0, 0, width - 1, 1080), dpi, Mode::Brush);
+        assert!(narrow.buttons[6].1 > narrow.buttons[5].1);
+    }
+}
+
+#[test]
 fn toolbar_art() {
     for dpi in [96, 120, 144, 192] {
-        let frame = Bitmap::new(scale(610, dpi), scale(146, dpi)).unwrap();
+        let frame = Bitmap::new(scale(506, dpi), scale(124, dpi)).unwrap();
         fill(frame.dc, frame.bounds(), 0xd1bca7);
         let bar = Toolbar::new(
-            Area(2, 0, scale(585, dpi), scale(6, dpi)),
+            Area(2, 0, scale(486, dpi), scale(6, dpi)),
             frame.bounds(),
             dpi,
             Mode::Brush,

@@ -48,6 +48,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A rebuilt tag keeps its release page and download URLs.
+          gh release view $env:GITHUB_REF_NAME --json id 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME PicoShot.exe PicoShot.exe.sha256 --clobber
+            exit $LASTEXITCODE
+          }
           $notes = @'
           **Windows x64** · Download **PicoShot.exe** and run it directly. No installer is required. The interface is in Simplified Chinese.
 
