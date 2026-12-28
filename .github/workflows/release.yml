@@ -1,0 +1,60 @@
+name: Windows release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check version
+        shell: pwsh
+        run: |
+          $package = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).packages[0]
+          if ("v$($package.version)" -ne $env:GITHUB_REF_NAME) {
+            throw "The release tag must match the version in Cargo.toml."
+          }
+          rustc --version
+
+      - name: Test
+        run: cargo test --locked --bin PicoShot -- --test-threads=1
+
+      - name: Build
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Verify the executable and write its checksum
+        shell: pwsh
+        run: |
+          Copy-Item -LiteralPath target/x86_64-pc-windows-msvc/release/PicoShot.exe -Destination PicoShot.exe
+          $version = (Get-Item PicoShot.exe).VersionInfo.FileVersion
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            throw "Unexpected executable version $version"
+          }
+          $sha = (Get-FileHash -Algorithm SHA256 PicoShot.exe).Hash.ToLowerInvariant()
+          "$sha  PicoShot.exe" | Set-Content -Encoding ascii PicoShot.exe.sha256
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @'
+          **Windows x64** · Download **PicoShot.exe** and run it directly. No installer is required. The interface is in Simplified Chinese.
+
+          Press **Ctrl + Alt + A** to capture a region or window. Use the toolbar to annotate, paint a mosaic, select text with Windows OCR, or pin the image above other windows.
+
+          Right-click the tray icon to change shortcuts, choose a save folder, or enable automatic saving. Pinning the last capture has no default shortcut.
+
+          The SHA-256 checksum is available alongside the executable.
+          '@
+          gh release create $env:GITHUB_REF_NAME PicoShot.exe PicoShot.exe.sha256 --verify-tag --title "PicoShot $env:GITHUB_REF_NAME" --notes $notes
